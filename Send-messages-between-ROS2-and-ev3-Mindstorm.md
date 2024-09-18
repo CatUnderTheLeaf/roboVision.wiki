@@ -118,7 +118,7 @@ if __name__ == '__main__':
             reason_code (ReasonCode) - the connection reason code received from the broken
         """
         print("Connected with result code "+str(rc))
-        client.subscribe(config['cmd_vel'])
+        client.subscribe('pingpong/primitive')
 
     def on_message(client, userdata, msg):
         """
@@ -151,3 +151,4 @@ if __name__ == '__main__':
 
     client.loop_forever()
 ```
+- run this code on a robot through ssh - on the robots' screen you should see texts '42' and '65 45'.
