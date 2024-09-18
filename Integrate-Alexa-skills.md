@@ -170,4 +170,26 @@ def main(args=None):
 if __name__ == '__main__':
     main()
 ```
-- insert correct `YOUR-SKILL-ID` from [alexa console](https://developer.amazon.com/alexa/console/ask) and `FLASK-APP-PORT` you used with ngrok 
+- insert correct `YOUR-SKILL-ID` from [alexa console](https://developer.amazon.com/alexa/console/ask) and `FLASK-APP-PORT` you used with ngrok
+- create launch file
+```
+from launch import LaunchDescription
+from launch_ros.actions import Node
+
+def generate_launch_description():
+    
+    alexa_client = Node(
+        package='voice_commands',
+        executable='alexa_client',
+        name='alexa_client',
+        # Launch the node with root access (GPIO) in a shell
+        # because I want to launch flask app on the port 80
+        # if you use default 5000 port  - comment this line
+        prefix=["sudo -E env \"PYTHONPATH=$PYTHONPATH\" \"LD_LIBRARY_PATH=$LD_LIBRARY_PATH\" \"PATH=$PATH\" \"USER=$USER\"  bash -c "],
+        shell=True,
+    )
+    
+    return LaunchDescription([
+       alexa_client
+    ])
+```
