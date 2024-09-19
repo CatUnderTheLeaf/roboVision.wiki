@@ -16,9 +16,9 @@ ngrok http --domain=<YOUR-STATIC-DOMAIN-NAME> 80
 
 ### Install libraries to communicate between your server and Alexa
 ```
-$ pip install ask-sdk
-$ pip install Flask
-$ pip install flask-ask-sdk
+pip install ask-sdk
+pip install Flask
+pip install flask-ask-sdk
 ```
 ### Create Alexa Skill
 - sign up/in into an Amazon developer account
@@ -36,10 +36,10 @@ $ pip install flask-ask-sdk
 ### Create a Flask app and a ROS2 Node
 - create a `voice_commands` package
 ```
-$ ros2 pkg create --build-type ament_python --license Apache-2.0 voice_commands
+ros2 pkg create --build-type ament_python --license Apache-2.0 voice_commands
 ```
 - add new file `voice_commands/voice_commands/alexa_interface.py`
-```
+```python
 #!/usr/bin/env python3
 
 from flask import Flask
@@ -172,7 +172,7 @@ if __name__ == '__main__':
 ```
 - insert correct `YOUR-SKILL-ID` from [alexa console](https://developer.amazon.com/alexa/console/ask) and `FLASK-APP-PORT` you used with ngrok
 - create launch file
-```
+```python
 from launch import LaunchDescription
 from launch_ros.actions import Node
 
