@@ -156,3 +156,5 @@ if __name__ == '__main__':
     client.loop_forever()
 ```
 - run this code on a robot through ssh - on the robots' screen you should see texts '42' and '65 45'.
+
+> Alternative way is to control robot directly using [RPyC_](https://ev3dev-lang.readthedocs.io/projects/python-ev3dev/en/ev3dev-stretch/rpyc.html) 
