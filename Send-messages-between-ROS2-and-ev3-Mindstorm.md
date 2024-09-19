@@ -1,16 +1,20 @@
 ### On PC
-- install `mosquitto` broker
-`$ sudo apt-get install mosquitto`
+- install `mosquitto` broker with 
+```
+sudo apt-get install mosquitto
+```
 - edit its configuration (`/etc/mosquitto/conf.d/mosquitto.conf`), so it will be possible to connect from remote hosts (robots, etc.)
 ```
 allow_anonymous true
 listener 1883
 ```
-- restart `mosquitto`
-`$ sudo service mosquitto restart`
+- restart `mosquitto` with 
+```
+sudo service mosquitto restart
+```
 - install [ROS2 mqtt_client](https://github.com/ika-rwth-aachen/mqtt_client)
 - create a `bridge.params.yaml` file
-```
+```yaml
 /**/*:
   ros__parameters:
     broker:
@@ -45,7 +49,7 @@ listener 1883
                 reliability: reliable
 ```
 - add `launch.py` file:
-```
+```python
 import os
 
 from ament_index_python.packages import get_package_share_directory
@@ -81,11 +85,11 @@ def generate_launch_description():
 ```
 - launch this and open another terminal window:
 ```
-$ ros2 topic pub /ping/primitive std_msgs/msg/String "{data: '42'}"
+ros2 topic pub /ping/primitive std_msgs/msg/String "{data: '42'}"
 
 #or
 
-$ mosquitto_pub -h localhost -t "pingpong/primitive" --repeat 5 --repeat-delay 1 -m '65 45'
+mosquitto_pub -h localhost -t "pingpong/primitive" --repeat 5 --repeat-delay 1 -m '65 45'
 ```
 
 ### On the robot
@@ -95,7 +99,7 @@ sudo apt-get install python3-pip
 sudo pip3 install paho-mqtt
 ```
 - create simple `main.py`
-```
+```python
 #!/usr/bin/env python3
 
 import os
