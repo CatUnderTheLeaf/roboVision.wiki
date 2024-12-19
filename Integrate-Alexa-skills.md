@@ -9,7 +9,7 @@ Then start the ngrok web server with
 ```
 You can also claim one free static domain and run it with 
 ```
-ngrok http --domain=<YOUR-STATIC-DOMAIN-NAME> 80
+ngrok http --domain=<YOUR-STATIC-DOMAIN-NAME> 5000
 
 ```
 > The link that provides ngrok is an Endpoint to your Alexa Skill
@@ -40,9 +40,15 @@ ros2 pkg create --build-type ament_python --license Apache-2.0 voice_commands
 ```
 - add new file `voice_commands/voice_commands/alexa_interface.py`
 ```python
-#!/usr/bin/env python3
+# #!/usr/bin/env python3
 
 from flask import Flask
+import yaml
+import sys
+import os
+import signal
+from threading import Thread
+from os import strerror
 from ask_sdk_core.skill_builder import SkillBuilder
 from flask_ask_sdk.skill_adapter import SkillAdapter
 
@@ -53,17 +59,50 @@ from ask_sdk_model import Response
 from ask_sdk_model.ui import SimpleCard
 
 import rclpy
-from rclpy.node import Node
+from std_msgs.msg import String
 
-import threading
 
-threading.Thread(target=lambda: rclpy.init()).start()
+# from actions_ev3.action import EV3bot
 
-class CmdVelPublisher(Node):
-    def __init__(self):
-        super().__init__('cmd_vel_publisher')
+# Initializing the node
+rclpy.init(args=None)
+node = rclpy.create_node('alexa_publisher_node', namespace="/")
 
-pub = CmdVelPublisher()
+# Starting the Thread with a target in the node
+Thread(target=lambda:node).start() 
+
+pub = node.create_publisher(String, '/ping/primitive', 1)
+
+def send_command(task):
+    # Task numbers:
+    # 0 - stop the robot
+    # 1 - move forwards
+    # 2 - move backwards
+    # 3 - turn left degrees
+    # 4 - turn right degrees
+    # q - quit the robot
+    # speak - greetings phrase
+    rclpy.spin_once(node,timeout_sec=1.0)
+
+    new_message = String()
+    new_message.data = task
+    pub.publish(new_message)
+
+
+# config file
+path = node.declare_parameter('config', '/').value
+try:
+    with open(path, mode="r") as f:
+        config = yaml.safe_load(f)
+except OSError as error:
+    print(strerror(error.errno))
+except yaml.YAMLError as exc:
+    print(exc)
+
+if config is None:
+    print('empty config file')
+    sys.exit()
+
 
 class LaunchRequestHandler(AbstractRequestHandler):
     def can_handle(self, handler_input):
@@ -77,8 +116,11 @@ class LaunchRequestHandler(AbstractRequestHandler):
         handler_input.response_builder.speak(speech_text).set_card(
             SimpleCard("Hello World", speech_text)).set_should_end_session(
             False)
+        # rclpy.spin_once(node,timeout_sec=1.0)
 
-        pub.get_logger().info("Launch request to control")
+        send_command("speak")
+        
+        node.get_logger().info("Launch request to control")
 
         return handler_input.response_builder.response
 
@@ -94,8 +136,10 @@ class DriveIntentHandler(AbstractRequestHandler):
         handler_input.response_builder.speak(speech_text).set_card(
             SimpleCard("Drive", speech_text)).set_should_end_session(
             False)
+        
+        send_command("1")
 
-        pub.get_logger().info("DriveIntent in action")
+        node.get_logger().info("DriveIntent in action")
 
         return handler_input.response_builder.response
 
@@ -112,7 +156,8 @@ class StopIntentHandler(AbstractRequestHandler):
             SimpleCard("End", speech_text)).set_should_end_session(
             True)
         
-        pub.get_logger().info("Request to end control")
+        send_command("q")
+        node.get_logger().info("Request to end control")
 
         return handler_input.response_builder.response
 
@@ -128,8 +173,9 @@ class PauseIntentHandler(AbstractRequestHandler):
         handler_input.response_builder.speak(speech_text).set_card(
             SimpleCard("stop moving", speech_text)).set_should_end_session(
             False)
-
-        pub.get_logger().info("Request to stop")
+        
+        send_command("0")
+        node.get_logger().info("Request to stop")
 
         return handler_input.response_builder.response
 
@@ -142,6 +188,7 @@ class AllExceptionHandler(AbstractExceptionHandler):
     def handle(self, handler_input, exception):
         # type: (HandlerInput, Exception) -> Response
 
+        send_command("0")
         speech = "Hmm, I don't know that. Can you please say it again?"
         handler_input.response_builder.speak(speech).ask(speech)
         return handler_input.response_builder.response
@@ -154,7 +201,7 @@ skill_builder.add_request_handler(PauseIntentHandler())
 skill_builder.add_request_handler(StopIntentHandler())
 skill_builder.add_exception_handler(AllExceptionHandler())
 
-skill_adapter = SkillAdapter(skill=skill_builder.create(), skill_id=<YOUR-SKILL-ID>, app=app)
+skill_adapter = SkillAdapter(skill=skill_builder.create(), skill_id=config['skill_id'], app=app)
 
 @app.route("/")
 def invoke_skill():
@@ -164,11 +211,26 @@ skill_adapter.register(app=app, route="/")
 
 
 def main(args=None):
-    app.run(port=<FLASK-APP-PORT>)
+    app.run(port=config['flask_port'])
 
 
 if __name__ == '__main__':
     main()
+
+## Function that finish the actual context
+def signal_handler(signal, frame):
+    rclpy.shutdown()
+    sys.exit(0)
+
+signal.signal(signal.SIGINT,signal_handler) # Calls the 'signal_handler' and finish the actual signal (like a Ctrl + C)
+```
+- create config file
+```yaml
+# alexa skill-id should remain a secret
+skill_id: '<YOUR-SKILL-ID>'
+
+# port to open for flask app if it differs from the default 5000
+flask_port: <FLASK-APP-PORT>
 ```
 - insert correct `YOUR-SKILL-ID` from [alexa console](https://developer.amazon.com/alexa/console/ask) and `FLASK-APP-PORT` you used with ngrok
 - create launch file
@@ -177,19 +239,31 @@ from launch import LaunchDescription
 from launch_ros.actions import Node
 
 def generate_launch_description():
-    
+
+    filename = os.path.join(get_package_share_directory('voice_commands'), 'config',
+                            'alexa-skill-config.yaml')
+
     alexa_client = Node(
         package='voice_commands',
         executable='alexa_client',
+        # executable='alexa_interface.py',
         name='alexa_client',
-        # Launch the node with root access (GPIO) in a shell
-        # because I want to launch flask app on the port 80
-        # if you use default 5000 port  - comment this line
-        prefix=["sudo -E env \"PYTHONPATH=$PYTHONPATH\" \"LD_LIBRARY_PATH=$LD_LIBRARY_PATH\" \"PATH=$PATH\" \"USER=$USER\"  bash -c "],
+        # arguments=[filename],
+        parameters=[{
+            'config': filename,
+        }],
         shell=True,
+
     )
-    
-    return LaunchDescription([
-       alexa_client
+   return LaunchDescription([
+       alexa_client,
     ])
 ```
+
+### Launch and test Alexa skill
+
+1. connect your robot to the internet and run `main.py` on it
+2. run in the first terminal `ngrok http --domain=<YOUR DOMAIN> 5000`
+3. in the second terminal run `ros2 launch bringup main.launch.py`
+4. go to Alexa Developer Console -> Test and start writing activate phrase and commands
+4. in the third terminal run `ros2 topic echo /ping/primitive` to check that messages are published
