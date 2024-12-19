@@ -246,9 +246,7 @@ def generate_launch_description():
     alexa_client = Node(
         package='voice_commands',
         executable='alexa_client',
-        # executable='alexa_interface.py',
         name='alexa_client',
-        # arguments=[filename],
         parameters=[{
             'config': filename,
         }],
